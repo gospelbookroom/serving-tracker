@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Serving Tracker PWA</title>
+  <meta name="theme-color" content="#1f4e78" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --primary: #1f4e78;
+      --primary-dark: #153654;
+      --accent: #2e7d32;
+      --warn: #b26a00;
+      --danger: #b71c1c;
+      --border: #d9e0e8;
+      --text: #1c2430;
+      --muted: #5b6878;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding-bottom: 84px;
+    }
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 14px 16px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      box-shadow: 0 2px 8px rgba(0,0,0,.12);
+    }
+    header h1 { margin: 0; font-size: 1.1rem; }
+    header .sub { font-size: 0.82rem; opacity: 0.9; margin-top: 2px; }
+    .container { max-width: 980px; margin: 14px auto; padding: 0 12px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.04);
+    }
+    .card h2 { margin: 0 0 10px; font-size: 1rem; color: var(--primary); }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+    .field { flex: 1 1 160px; display: flex; flex-direction: column; gap: 4px; }
+    label { font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+    input, select, textarea, button {
+      font: inherit;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      padding: 9px 10px;
+      background: #fff;
+      color: var(--text);
+    }
+    textarea { min-height: 70px; resize: vertical; }
+    button {
+      cursor: pointer;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      font-weight: 600;
+    }
+    button:hover { background: var(--primary-dark); }
+    button.secondary { background: #e9eff5; color: var(--text); border: 1px solid var(--border); }
+    button.success { background: var(--accent); }
+    button.warn { background: var(--warn); }
+    .tabs {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 8px 12px;
+      background: #fff;
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 62px;
+      z-index: 15;
+    }
+    .tab-btn {
+      background: #eef2f6;
+      color: var(--text);
+      white-space: nowrap;
+      padding: 8px 12px;
+      font-size: 0.88rem;
+    }
+    .tab-btn.active { background: var(--primary); color: #fff; }
+    .pill {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      margin-right: 6px;
+    }
+    .pill.ok { background: #e6f4ea; color: #137333; }
+    .pill.late { background: #fef7e0; color: #b06000; }
+    .pill.ot { background: #e8f0fe; color: #1967d2; }
+    .cat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
+    .cat-box {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      background: #fafbfd;
+    }
+    .cat-box h3 { margin: 0 0 8px; font-size: 0.92rem; color: var(--primary); }
+    .sub-item { display: flex; align-items: center; gap: 7px; font-size: 0.88rem; margin-bottom: 5px; }
+    .sub-item input[type="checkbox"] { width: auto; margin: 0; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+    th, td { border-bottom: 1px solid var(--border); padding: 8px 6px; text-align: left; vertical-align: top; }
+    th { background: #f3f6f9; color: var(--muted); }
+    .alert-banner {
+      background: #fff8e1;
+      border: 1px solid #f2c94c;
+      color: #6b4e00;
+      padding: 10px 12px;
+      border-radius: 10px;
+      margin-bottom: 10px;
+      font-size: 0.88rem;
+    }
+    .hidden { display: none; }
+    .muted { color: var(--muted); font-size: 0.84rem; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Serving Tracker PWA</h1>
+    <div class="sub" id="weekHeader">Mon–Lord's Day • Standard 08:00–12:00 / 13:00–17:00</div>
+  </header>
+
+  <div class="tabs" id="tabBar">
+    <button class="tab-btn active" data-tab="daily">Daily Log</button>
+    <button class="tab-btn" data-tab="pursuit">Pursuit & Next Week</button>
+    <button class="tab-btn" data-tab="rollups">Summaries & Archive</button>
+    <button class="tab-btn" data-tab="people">Serving Ones (Add/Manage)</button>
+    <button class="tab-btn" data-tab="sync">Reminders & Sync</button>
+  </div>
+
+  <div class="container">
+    <div id="reminderBox" class="alert-banner hidden"></div>
+
+    <!-- DAILY LOG TAB -->
+    <section id="tab-daily" class="tab-panel">
+      <div class="card">
+        <h2>Serving One & Date</h2>
+        <div class="row">
+          <div class="field">
+            <label for="activeUser">Serving One</label>
+            <select id="activeUser"></select>
+          </div>
+          <div class="field">
+            <label for="logDate">Date (Mon–Lord's Day)</label>
+            <input type="date" id="logDate" />
+          </div>
+          <div class="field">
+            <label>Day Classification</label>
+            <div id="dayTypeLabel" class="muted" style="padding:9px 0;">—</div>
+          </div>
+        </div>
+        <div style="margin-top:10px;" id="statusPills"></div>
+      </div>
+
+      <div class="card" id="weekdayCard">
+        <h2>Weekday Time In / Time Out (Mon–Fri)</h2>
+        <div class="row">
+          <div class="field"><label for="amIn">AM In (08:00)</label><input type="time" id="amIn" /></div>
+          <div class="field"><label for="amOut">AM Out (12:00)</label><input type="time" id="amOut" /></div>
+          <div class="field"><label for="pmIn">PM In (13:00)</label><input type="time" id="pmIn" /></div>
+          <div class="field"><label for="pmOut">PM Out (17:00)</label><input type="time" id="pmOut" /></div>
+        </div>
+        <div class="row" style="margin-top:10px;">
+          <div class="field"><label for="otStart">Extra Overtime Start</label><input type="time" id="otStart" /></div>
+          <div class="field"><label for="otEnd">Extra Overtime End</label><input type="time" id="otEnd" /></div>
+        </div>
+      </div>
+
+      <div class="card hidden" id="weekendCard">
+        <h2>Saturday / Lord's Day Single Entry</h2>
+        <p class="muted">Normally no overtime except on busy months. Select <strong>N/A</strong> if no overtime work.</p>
+        <div class="row">
+          <div class="field">
+            <label for="weekendStatus">Status</label>
+            <select id="weekendStatus">
+              <option value="PENDING">Pending</option>
+              <option value="NA">N/A (No Overtime)</option>
+              <option value="OVERTIME">Overtime Worked</option>
+            </select>
+          </div>
+          <div class="field"><label for="wkOtStart">OT Start</label><input type="time" id="wkOtStart" /></div>
+          <div class="field"><label for="wkOtEnd">OT End</label><input type="time" id="wkOtEnd" /></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Tasks Done Today — Multi-Category / Subcategory</h2>
+        <div class="cat-grid" id="doneCategories"></div>
+        <div class="field" style="margin-top:10px;">
+          <label for="tasksDoneNotes">Additional Tasks Done Notes</label>
+          <textarea id="tasksDoneNotes" placeholder="Specific details, titles, pages, emails, etc."></textarea>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Tasks To Do (Today / Follow-up) — Multi-Category / Subcategory</h2>
+        <div class="cat-grid" id="todoCategories"></div>
+        <div class="field" style="margin-top:10px;">
+          <label for="tasksTodoNotes">Additional To-Do Notes</label>
+          <textarea id="tasksTodoNotes" placeholder="Pending items to carry forward"></textarea>
+        </div>
+        <div class="btn-row">
+          <button class="success" id="saveLogBtn">Save Daily Log</button>
+          <button class="secondary" id="quickNaBtn">Quick Mark N/A (Weekend)</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- PURSUIT & NEXT WEEK TAB -->
+    <section id="tab-pursuit" class="tab-panel hidden">
+      <div class="card">
+        <h2>Pursuit of the Whole Week</h2>
+        <div class="field"><label for="bibleReading">Bible Reading</label><textarea id="bibleReading"></textarea></div>
+        <div class="field" style="margin-top:8px;"><label for="lifeStudy">Life-Study Messages</label><textarea id="lifeStudy"></textarea></div>
+        <div class="field" style="margin-top:8px;"><label for="ministryBooks">Ministry Books Pursued / Read / Enjoyed</label><textarea id="ministryBooks"></textarea></div>
+        <div class="btn-row"><button class="success" id="savePursuitBtn">Save Weekly Pursuit</button></div>
+      </div>
+
+      <div class="card">
+        <h2>Next Week To-Do Plan (<span id="nextWeekRange"></span>)</h2>
+        <div class="field"><label for="nextWeekTasks">Tasks to Do Next Week (one per line)</label><textarea id="nextWeekTasks"></textarea></div>
+        <div class="btn-row">
+          <button class="success" id="saveNextWeekBtn">Save Next Week Plan</button>
+          <button class="secondary" id="promoteNextWeekBtn">Promote Next Week → Current Week Done/Archive</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SUMMARIES & ARCHIVE TAB -->
+    <section id="tab-rollups" class="tab-panel hidden">
+      <div class="card">
+        <h2>Weekly / Monthly / Annual Summary & Archive</h2>
+        <div class="row">
+          <div class="field">
+            <label for="rollupScope">Scope</label>
+            <select id="rollupScope">
+              <option value="weekly">Weekly (Current Week)</option>
+              <option value="monthly">Monthly</option>
+              <option value="annual">Annual</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="rollupFilterUser">Serving One</label>
+            <select id="rollupFilterUser"></select>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="warn" id="rolloverWeekBtn">Close Week → Archive & Refresh</button>
+          <button class="secondary" id="exportCsvBtn">Export Logs CSV</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Summary Table</h2>
+        <div style="overflow-x:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>Serving One</th>
+                <th>Logs</th>
+                <th>Late (mins)</th>
+                <th>Overtime (mins)</th>
+                <th>N/A Days</th>
+                <th>Subcategories Used</th>
+              </tr>
+            </thead>
+            <tbody id="summaryBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Archived Snapshots (Never Deleted)</h2>
+        <div id="archiveList" class="muted">No archived snapshots yet.</div>
+      </div>
+    </section>
+
+    <!-- SERVING ONES TAB -->
+    <section id="tab-people" class="tab-panel hidden">
+      <div class="card">
+        <h2>Add New Serving One</h2>
+        <div class="row">
+          <div class="field"><label for="newName">Full Name</label><input id="newName" placeholder="e.g., Brother/Sister Name" /></div>
+          <div class="field"><label for="newEmail">Email (for reminders)</label><input id="newEmail" type="email" placeholder="name@org.org" /></div>
+          <div class="field"><label for="newRole">Role</label><select id="newRole"><option value="serving">Serving One</option><option value="coordinator">Coordinator</option></select></div>
+          <button class="success" id="addUserBtn">Add Serving One</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Serving Ones Roster (<span id="userCount">0</span>)</h2>
+        <table>
+          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Action</th></tr></thead>
+          <tbody id="usersBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- REMINDERS & SYNC TAB -->
+    <section id="tab-sync" class="tab-panel hidden">
+      <div class="card">
+        <h2>Notifications & Google Workspace Sync</h2>
+        <p class="muted">Checks at 12:05 PM (missing AM Out), 5:05 PM (missing PM In/Out), 6:00 PM (missing tasks), and 5:00 PM Sat/Lord's Day (missing Overtime/N/A).</p>
+        <div class="btn-row">
+          <button id="enableNotifBtn">Enable Phone/Browser Notifications</button>
+          <button class="secondary" id="checkRemindersNowBtn">Run Reminder Check Now</button>
+        </div>
+        <div class="field" style="margin-top:12px;">
+          <label for="gasUrl">Google Apps Script Web App URL (Optional Backend Sync)</label>
+          <input id="gasUrl" placeholder="https://script.google.com/macros/s/.../exec" />
+        </div>
+        <div class="btn-row">
+          <button id="saveGasBtn">Save Backend URL</button>
+          <button class="secondary" id="syncNowBtn">Push Local Data to Backend</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const TASK_CATEGORIES = {
+      Preproduction: [
+        'Translation', 'Editing', 'Proofreading', 'Lay-outing',
+        'Text Preparation', 'Typesetting', 'Others'
+      ],
+      Production: [
+        'Printing', 'Checking big papers', 'Folding', 'Collating',
+        'Binding', 'Cutting', 'Wrapping', 'Packing'
+      ],
+      Propagation: [
+        'Book display', 'Website stuff', 'Emails and social media interaction',
+        'Video presentation preparation'
+      ]
+    };
+
+    const STORAGE_KEY = 'serving_tracker_v1';
+    const DEFAULT_USERS = Array.from({ length: 14 }, (_, i) => ({
+      id: `u${i + 1}`,
+      name: `Serving One ${i + 1}`,
+      email: '',
+      role: i === 0 ? 'coordinator' : 'serving'
+    }));
+
+    function loadState() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) return JSON.parse(raw);
+      return {
+        users: DEFAULT_USERS,
+        logs: [],
+        archives: [],
+        pursuits: {},
+        nextWeekPlans: {},
+        gasUrl: ''
+      };
+    }
+    let state = loadState();
+    function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+
+    function toMin(t) {
+      if (!t) return null;
+      const [h, m] = t.split(':').map(Number);
+      return h * 60 + m;
+    }
+
+    function getWeekKey(dateStr) {
+      const d = new Date(dateStr + 'T12:00:00');
+      const day = d.getDay(); // 0=Sun(Lord's Day), 1=Mon..6=Sat
+      const diffToMon = day === 0 ? -6 : 1 - day;
+      const mon = new Date(d);
+      mon.setDate(d.getDate() + diffToMon);
+      const sun = new Date(mon);
+      sun.setDate(mon.getDate() + 6);
+      const fmt = x => x.toISOString().slice(0, 10);
+      return { start: fmt(mon), end: fmt(sun), key: fmt(mon) };
+    }
+
+    function computeAttendance(dateStr, data) {
+      const day = new Date(dateStr + 'T12:00:00').getDay();
+      const isWeekend = day === 0 || day === 6;
+      let lateMins = 0, otMins = 0;
+
+      if (isWeekend) {
+        if (data.weekendStatus === 'OVERTIME') {
+          const s = toMin(data.wkOtStart), e = toMin(data.wkOtEnd);
+          if (s != null && e != null && e > s) otMins += (e - s);
+        }
+        return { isWeekend, dayName: day === 0 ? "Lord's Day" : 'Saturday', lateMins, otMins };
+      }
+
+      const amIn = toMin(data.amIn), amOut = toMin(data.amOut);
+      const pmIn = toMin(data.pmIn), pmOut = toMin(data.pmOut);
+      const otS = toMin(data.otStart), otE = toMin(data.otEnd);
+
+      if (amIn != null && amIn > 480) lateMins += (amIn - 480); // after 08:00
+      if (pmIn != null && pmIn > 780) lateMins += (pmIn - 780); // after 13:00
+
+      if (amIn != null && amOut != null && amOut > amIn) {
+        const regStart = Math.max(amIn, 480), regEnd = Math.min(amOut, 720);
+        const reg = Math.max(0, regEnd - regStart);
+        otMins += Math.max(0, (amOut - amIn) - reg);
+      }
+      if (pmIn != null && pmOut != null && pmOut > pmIn) {
+        const regStart = Math.max(pmIn, 780), regEnd = Math.min(pmOut, 1020);
+        const reg = Math.max(0, regEnd - regStart);
+        otMins += Math.max(0, (pmOut - pmIn) - reg);
+      }
+      if (otS != null && otE != null && otE > otS) otMins += (otE - otS);
+
+      const dayNames = ["Lord's Day", 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+      return { isWeekend, dayName: dayNames[day], lateMins, otMins };
+    }
+
+    function renderCategoryCheckboxes(containerId, prefix) {
+      const el = document.getElementById(containerId);
+      el.innerHTML = Object.entries(TASK_CATEGORIES).map(([cat, subs]) => `
+        <div class="cat-box">
+          <h3>${cat}</h3>
+          ${subs.map(sub => `
+            <label class="sub-item">
+              <input type="checkbox" data-prefix="${prefix}" data-cat="${cat}" data-sub="${sub}" />
+              <span>${sub}</span>
+            </label>
+          `).join('')}
+        </div>
+      `).join('');
+    }
+
+    function getCheckedSubcategories(prefix) {
+      return Array.from(document.querySelectorAll(`input[data-prefix="${prefix}"]:checked`))
+        .map(cb => `${cb.dataset.cat}: ${cb.dataset.sub}`);
+    }
+
+    function setCheckedSubcategories(prefix, list) {
+      const set = new Set(list || []);
+      document.querySelectorAll(`input[data-prefix="${prefix}"]`).forEach(cb => {
+        cb.checked = set.has(`${cb.dataset.cat}: ${cb.dataset.sub}`);
+      });
+    }
+
+    function renderUsers() {
+      const sel = document.getElementById('activeUser');
+      const filter = document.getElementById('rollupFilterUser');
+      const prev = sel.value;
+      sel.innerHTML = state.users.map(u => `<option value="${u.id}">${u.name}</option>`).join('');
+      if (prev && state.users.some(u => u.id === prev)) sel.value = prev;
+
+      filter.innerHTML = `<option value="ALL">All Serving Ones</option>` +
+        state.users.map(u => `<option value="${u.id}">${u.name}</option>`).join('');
+
+      document.getElementById('userCount').textContent = state.users.length;
+      document.getElementById('usersBody').innerHTML = state.users.map(u => `
+        <tr>
+          <td>${u.name}</td>
+          <td>${u.email || '<span class="muted">Not set</span>'}</td>
+          <td>${u.role}</td>
+          <td><button class="secondary" onclick="removeUser('${u.id}')">Remove</button></td>
+        </tr>
+      `).join('');
+    }
+
+    window.removeUser = function(id) {
+      if (state.users.length <= 1) return alert('Keep at least one serving one.');
+      state.users = state.users.filter(u => u.id !== id);
+      saveState();
+      renderUsers();
+      loadCurrentLog();
+    };
+
+    function loadCurrentLog() {
+      const userId = document.getElementById('activeUser').value;
+      const dateStr = document.getElementById('logDate').value;
+      if (!userId || !dateStr) return;
+
+      const wk = getWeekKey(dateStr);
+      const nextMon = new Date(wk.start + 'T12:00:00'); nextMon.setDate(nextMon.getDate() + 7);
+      const nextSun = new Date(nextMon); nextSun.setDate(nextMon.getDate() + 6);
+      const nextKey = nextMon.toISOString().slice(0, 10);
+      document.getElementById('weekHeader').textContent = `Week ${wk.start} to ${wk.end} (Mon–Lord's Day)`;
+      document.getElementById('nextWeekRange').textContent = `${nextKey} to ${nextSun.toISOString().slice(0, 10)}`;
+
+      const existing = state.logs.find(l => l.userId === userId && l.date === dateStr) || {};
+      const day = new Date(dateStr + 'T12:00:00').getDay();
+      const isWeekend = day === 0 || day === 6;
+
+      document.getElementById('weekdayCard').classList.toggle('hidden', isWeekend);
+      document.getElementById('weekendCard').classList.toggle('hidden', !isWeekend);
+
+      document.getElementById('amIn').value = existing.amIn || '';
+      document.getElementById('amOut').value = existing.amOut || '';
+      document.getElementById('pmIn').value = existing.pmIn || '';
+      document.getElementById('pmOut').value = existing.pmOut || '';
+      document.getElementById('otStart').value = existing.otStart || '';
+      document.getElementById('otEnd').value = existing.otEnd || '';
+      document.getElementById('weekendStatus').value = existing.weekendStatus || 'PENDING';
+      document.getElementById('wkOtStart').value = existing.wkOtStart || '';
+      document.getElementById('wkOtEnd').value = existing.wkOtEnd || '';
+      document.getElementById('tasksDoneNotes').value = existing.tasksDoneNotes || '';
+      document.getElementById('tasksTodoNotes').value = existing.tasksTodoNotes || '';
+
+      setCheckedSubcategories('done', existing.doneSubs || []);
+      setCheckedSubcategories('todo', existing.todoSubs || []);
+
+      const calc = computeAttendance(dateStr, existing);
+      document.getElementById('dayTypeLabel').textContent = `${calc.dayName} (${calc.isWeekend ? 'Weekend Overtime/N/A' : 'Weekday'})`;
+      document.getElementById('statusPills').innerHTML = `
+        <span class="pill ${calc.lateMins > 0 ? 'late' : 'ok'}">Late: ${calc.lateMins} min</span>
+        <span class="pill ot">Overtime: ${calc.otMins} min</span>
+        ${isWeekend ? `<span class="pill">${existing.weekendStatus || 'PENDING'}</span>` : ''}
+      `;
+
+      const p = state.pursuits[wk.key] || {};
+      document.getElementById('bibleReading').value = p.bibleReading || '';
+      document.getElementById('lifeStudy').value = p.lifeStudy || '';
+      document.getElementById('ministryBooks').value = p.ministryBooks || '';
+      document.getElementById('nextWeekTasks').value = (state.nextWeekPlans[nextKey] || []).join('\n');
+    }
+
+    function saveCurrentLog(overrideWeekendNA = false) {
+      const userId = document.getElementById('activeUser').value;
+      const dateStr = document.getElementById('logDate').value;
+      const wk = getWeekKey(dateStr);
+      const day = new Date(dateStr + 'T12:00:00').getDay();
+      const isWeekend = day === 0 || day === 6;
+
+      const record = {
+        userId,
+        date: dateStr,
+        weekKey: wk.key,
+        amIn: document.getElementById('amIn').value,
+        amOut: document.getElementById('amOut').value,
+        pmIn: document.getElementById('pmIn').value,
+        pmOut: document.getElementById('pmOut').value,
+        otStart: document.getElementById('otStart').value,
+        otEnd: document.getElementById('otEnd').value,
+        weekendStatus: overrideWeekendNA ? 'NA' : document.getElementById('weekendStatus').value,
+        wkOtStart: overrideWeekendNA ? '' : document.getElementById('wkOtStart').value,
+        wkOtEnd: overrideWeekendNA ? '' : document.getElementById('wkOtEnd').value,
+        doneSubs: getCheckedSubcategories('done'),
+        todoSubs: getCheckedSubcategories('todo'),
+        tasksDoneNotes: document.getElementById('tasksDoneNotes').value.trim(),
+        tasksTodoNotes: document.getElementById('tasksTodoNotes').value.trim(),
+        archived: false
+      };
+      if (isWeekend && overrideWeekendNA) document.getElementById('weekendStatus').value = 'NA';
+
+      const calc = computeAttendance(dateStr, record);
+      record.lateMins = calc.lateMins;
+      record.otMins = calc.otMins;
+
+      const idx = state.logs.findIndex(l => l.userId === userId && l.date === dateStr);
+      if (idx >= 0) state.logs[idx] = record; else state.logs.push(record);
+      saveState();
+      loadCurrentLog();
+      renderRollups();
+      alert('Daily log saved.');
+    }
+
+    function renderRollups() {
+      const scope = document.getElementById('rollupScope').value;
+      const filterUser = document.getElementById('rollupFilterUser').value;
+      const refDate = document.getElementById('logDate').value || new Date().toISOString().slice(0, 10);
+      const refWeek = getWeekKey(refDate).key;
+      const refMonth = refDate.slice(0, 7);
+      const refYear = refDate.slice(0, 4);
+
+      const pool = state.logs.filter(l => {
+        if (filterUser !== 'ALL' && l.userId !== filterUser) return false;
+        if (scope === 'weekly') return l.weekKey === refWeek;
+        if (scope === 'monthly') return l.date.startsWith(refMonth);
+        return l.date.startsWith(refYear);
+      });
+
+      const usersToShow = filterUser === 'ALL' ? state.users : state.users.filter(u => u.id === filterUser);
+      document.getElementById('summaryBody').innerHTML = usersToShow.map(u => {
+        const rows = pool.filter(l => l.userId === u.id);
+        const late = rows.reduce((s, r) => s + (r.lateMins || 0), 0);
+        const ot = rows.reduce((s, r) => s + (r.otMins || 0), 0);
+        const naDays = rows.filter(r => r.weekendStatus === 'NA').length;
+        const subs = [...new Set(rows.flatMap(r => r.doneSubs || []))];
+        return `
+          <tr>
+            <td>${u.name}</td>
+            <td>${rows.length}</td>
+            <td>${late}</td>
+            <td>${ot}</td>
+            <td>${naDays}</td>
+            <td>${subs.join(', ') || '—'}</td>
+          </tr>
+        `;
+      }).join('');
+
+      document.getElementById('archiveList').innerHTML = state.archives.length
+        ? state.archives.map(a => `<div style="margin-bottom:6px;"><strong>Week ${a.weekKey}</strong> — ${a.records.length} logs archived (saved ${a.archivedAt})</div>`).join('')
+        : 'No archived snapshots yet.';
+    }
+
+    function runReminders(forceShow = false) {
+      const now = new Date();
+      const dateStr = now.toISOString().slice(0, 10);
+      const day = now.getDay();
+      const mins = now.getHours() * 60 + now.getMinutes();
+      const alerts = [];
+
+      state.users.forEach(u => {
+        const log = state.logs.find(l => l.userId === u.id && l.date === dateStr);
+        if (day === 0 || day === 6) {
+          if ((mins >= 1020 || forceShow) && (!log || !log.weekendStatus || log.weekendStatus === 'PENDING')) {
+            alerts.push(`${u.name}: Missing Saturday/Lord's Day Overtime or N/A.`);
+          }
+        } else {
+          if ((mins >= 725 || forceShow) && log && log.amIn && !log.amOut) {
+            alerts.push(`${u.name}: Missing 12:00 PM Time Out.`);
+          }
+          if ((mins >= 1025 || forceShow) && (!log || !log.pmIn || !log.pmOut)) {
+            alerts.push(`${u.name}: Missing 1:00 PM–5:00 PM Time In/Out.`);
+          }
+          if ((mins >= 1080 || forceShow) && (!log || (!log.doneSubs?.length && !log.tasksDoneNotes) || (!log.todoSubs?.length && !log.tasksTodoNotes))) {
+            alerts.push(`${u.name}: Missing Tasks Done or To Do.`);
+          }
+        }
+      });
+
+      const box = document.getElementById('reminderBox');
+      if (alerts.length) {
+        box.classList.remove('hidden');
+        box.innerHTML = `<strong>Reminders:</strong><br>${alerts.join('<br>')}`;
+        if (Notification.permission === 'granted') {
+          new Notification('Serving Tracker Reminder', { body: alerts[0] });
+        }
+      } else if (forceShow) {
+        box.classList.remove('hidden');
+        box.innerHTML = 'All serving ones are up to date for today.';
+      }
+    }
+
+    // Wire events
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+        btn.classList.add('active');
+        document.getElementById(`tab-${btn.dataset.tab}`).classList.remove('hidden');
+      });
+    });
+
+    renderCategoryCheckboxes('doneCategories', 'done');
+    renderCategoryCheckboxes('todoCategories', 'todo');
+    renderUsers();
+
+    const today = new Date().toISOString().slice(0, 10);
+    document.getElementById('logDate').value = today;
+    document.getElementById('gasUrl').value = state.gasUrl || '';
+
+    document.getElementById('activeUser').addEventListener('change', loadCurrentLog);
+    document.getElementById('logDate').addEventListener('change', () => { loadCurrentLog(); renderRollups(); });
+    document.getElementById('saveLogBtn').addEventListener('click', () => saveCurrentLog(false));
+    document.getElementById('quickNaBtn').addEventListener('click', () => saveCurrentLog(true));
+
+    document.getElementById('addUserBtn').addEventListener('click', () => {
+      const name = document.getElementById('newName').value.trim();
+      if (!name) return alert('Enter a name.');
+      state.users.push({
+        id: `u_${Date.now()}`,
+        name,
+        email: document.getElementById('newEmail').value.trim(),
+        role: document.getElementById('newRole').value
+      });
+      document.getElementById('newName').value = '';
+      document.getElementById('newEmail').value = '';
+      saveState();
+      renderUsers();
+      loadCurrentLog();
+      renderRollups();
+    });
+
+    document.getElementById('savePursuitBtn').addEventListener('click', () => {
+      const wk = getWeekKey(document.getElementById('logDate').value).key;
+      state.pursuits[wk] = {
+        bibleReading: document.getElementById('bibleReading').value,
+        lifeStudy: document.getElementById('lifeStudy').value,
+        ministryBooks: document.getElementById('ministryBooks').value
+      };
+      saveState();
+      alert('Weekly pursuit saved.');
+    });
+
+    document.getElementById('saveNextWeekBtn').addEventListener('click', () => {
+      const wk = getWeekKey(document.getElementById('logDate').value);
+      const nextMon = new Date(wk.start + 'T12:00:00'); nextMon.setDate(nextMon.getDate() + 7);
+      const nextKey = nextMon.toISOString().slice(0, 10);
+      state.nextWeekPlans[nextKey] = document.getElementById('nextWeekTasks').value.split('\n').map(s => s.trim()).filter(Boolean);
+      saveState();
+      alert('Next week plan saved.');
+    });
+
+    document.getElementById('promoteNextWeekBtn').addEventListener('click', () => {
+      const wk = getWeekKey(document.getElementById('logDate').value);
+      const nextMon = new Date(wk.start + 'T12:00:00'); nextMon.setDate(nextMon.getDate() + 7);
+      const nextKey = nextMon.toISOString().slice(0, 10);
+      const items = state.nextWeekPlans[nextKey] || [];
+      if (!items.length) return alert('No next week tasks to promote.');
+      const cur = document.getElementById('tasksTodoNotes').value;
+      document.getElementById('tasksTodoNotes').value = [cur, ...items].filter(Boolean).join('\n');
+      saveCurrentLog(false);
+    });
+
+    document.getElementById('rollupScope').addEventListener('change', renderRollups);
+    document.getElementById('rollupFilterUser').addEventListener('change', renderRollups);
+
+    document.getElementById('rolloverWeekBtn').addEventListener('click', () => {
+      const wkKey = getWeekKey(document.getElementById('logDate').value).key;
+      const toArchive = state.logs.filter(l => l.weekKey === wkKey);
+      if (!toArchive.length) return alert('No logs for this week to archive.');
+      state.archives.push({ weekKey: wkKey, archivedAt: new Date().toISOString(), records: toArchive });
+      state.logs = state.logs.filter(l => l.weekKey !== wkKey);
+      saveState();
+      loadCurrentLog();
+      renderRollups();
+      alert(`Archived ${toArchive.length} logs for week ${wkKey}.`);
+    });
+
+    document.getElementById('exportCsvBtn').addEventListener('click', () => {
+      const headers = ['userId','date','weekKey','amIn','amOut','pmIn','pmOut','weekendStatus','lateMins','otMins','doneSubs','todoSubs','tasksDoneNotes','tasksTodoNotes'];
+      const lines = [headers.join(',')].concat(state.logs.map(r => headers.map(h => `"${String(Array.isArray(r[h]) ? r[h].join('; ') : (r[h] ?? '')).replaceAll('"','""')}"`).join(',')));
+      const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'serving-tracker-logs.csv';
+      a.click();
+    });
+
+    document.getElementById('enableNotifBtn').addEventListener('click', async () => {
+      if (!('Notification' in window)) return alert('Notifications not supported in this browser.');
+      const perm = await Notification.requestPermission();
+      alert('Notification permission: ' + perm);
+    });
+    document.getElementById('checkRemindersNowBtn').addEventListener('click', () => runReminders(true));
+    document.getElementById('saveGasBtn').addEventListener('click', () => {
+      state.gasUrl = document.getElementById('gasUrl').value.trim();
+      saveState();
+      alert('Backend URL saved.');
+    });
+    document.getElementById('syncNowBtn').addEventListener('click', async () => {
+      if (!state.gasUrl) return alert('Enter your Google Apps Script Web App URL first.');
+      try {
+        await fetch(state.gasUrl, { method: 'POST', mode: 'no-cors', body: JSON.stringify(state) });
+        alert('Sync request sent to Google Apps Script.');
+      } catch (e) {
+        alert('Sync failed: ' + e.message);
+      }
+    });
+
+    loadCurrentLog();
+    renderRollups();
+    runReminders(false);
+    setInterval(() => runReminders(false), 15 * 60 * 1000);
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(console.error);
+      });
+    }
+  </script>
+  </script>
+</body>
+</html>

@@ -338,10 +338,11 @@
           <label for="gasUrl">Google Apps Script Web App URL (Optional Backend Sync)</label>
           <input id="gasUrl" placeholder="https://script.google.com/macros/s/.../exec" />
         </div>
-        <div class="btn-row">
-          <button id="saveGasBtn">Save Backend URL</button>
-          <button class="secondary" id="syncNowBtn">Push Local Data to Backend</button>
-        </div>
+       <div class="btn-row">
+            <button id="saveGasBtn">Save Backend URL</button>
+            <button class="secondary" id="syncNowBtn">Push Local Data to Backend</button>
+            <button type="button" class="secondary" id="pullSyncBtn">Pull Latest from Sheet</button>
+          </div>
       </div>
     </section>
   </div>
@@ -833,6 +834,52 @@
         navigator.serviceWorker.register('./sw.js').catch(console.error);
       });
     }
+async function pullLatestFromBackend() {
+  const url = (document.getElementById('gasUrl')?.value || state.gasUrl || '').trim();
+  if (!url) return alert('Enter your Google Apps Script Web App URL first.');
+
+  const btn = document.getElementById('pullSyncBtn');
+  const prevText = btn ? btn.textContent : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = 'Pulling...';
+  }
+
+  try {
+    const res = await fetch(url, { method: 'GET' });
+    const data = await res.json();
+    if (!data.ok || !data.rawJson) {
+      return alert('No synced snapshot found in the sheet yet.');
+    }
+
+    const parsed = typeof data.rawJson === 'string' ? JSON.parse(data.rawJson) : data.rawJson;
+    const incomingUsers = Array.isArray(parsed.users)
+      ? parsed.users
+      : (parsed.state && Array.isArray(parsed.state.users) ? parsed.state.users : null);
+
+    if (!incomingUsers || !incomingUsers.length) {
+      return alert('Snapshot did not contain a valid roster.');
+    }
+
+    state.users = incomingUsers;
+    if (parsed.gasUrl) state.gasUrl = parsed.gasUrl;
+
+    saveState();
+    renderUsers();
+    loadCurrentLog();
+    renderRollups();
+    alert(`Pulled ${state.users.length} serving ones from the sheet.`);
+  } catch (err) {
+    alert('Pull failed: ' + err.message);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = prevText || 'Pull Latest from Sheet';
+    }
+  }
+}
+
+document.getElementById('pullSyncBtn')?.addEventListener('click', pullLatestFromBackend);
     </script>
 </body>
 </html>

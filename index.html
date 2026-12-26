@@ -304,10 +304,25 @@
       <div class="card">
         <h2>Serving Ones Roster (<span id="userCount">0</span>)</h2>
         <table>
-          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Action</th></tr></thead>
+          <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Actions</th></tr></thead>
           <tbody id="usersBody"></tbody>
         </table>
       </div>
+      <div class="card hidden" id="editUserCard">
+        <h2>Edit Serving One</h2>
+        <div class="row">
+          <div class="field"><label for="editName">Full Name</label><input id="editName" /></div>
+          <div class="field"><label for="editEmail">Email</label><input id="editEmail" type="email" /></div>
+          <div class="field">
+            <label for="editRole">Role</label>
+            <select id="editRole">
+              <option value="serving">Serving One</option>
+              <option value="coordinator">Coordinator</option>
+            </select>
+          </div>
+          <button class="success" id="saveEditUserBtn">Save Changes</button>
+          <button class="secondary" id="cancelEditUserBtn">Cancel</button>
+        </div>
     </section>
 
     <!-- REMINDERS & SYNC TAB -->
@@ -451,6 +466,8 @@
       });
     }
 
+   let editingUserId = null;
+
     function renderUsers() {
       const sel = document.getElementById('activeUser');
       const filter = document.getElementById('rollupFilterUser');
@@ -467,17 +484,40 @@
           <td>${u.name}</td>
           <td>${u.email || '<span class="muted">Not set</span>'}</td>
           <td>${u.role}</td>
-          <td><button class="secondary" onclick="removeUser('${u.id}')">Remove</button></td>
+          <td>
+            <div class="btn-row" style="margin-top:0;">
+              <button class="secondary" onclick="openEditUser('${u.id}')">Edit</button>
+              <button class="secondary" onclick="removeUser('${u.id}')">Remove</button>
+            </div>
+          </td>
         </tr>
       `).join('');
     }
 
+    window.openEditUser = function(id) {
+      const user = state.users.find(u => u.id === id);
+      if (!user) return;
+      editingUserId = id;
+      document.getElementById('editName').value = user.name || '';
+      document.getElementById('editEmail').value = user.email || '';
+      document.getElementById('editRole').value = user.role || 'serving';
+      document.getElementById('editUserCard').classList.remove('hidden');
+      document.getElementById('editName').focus();
+    };
+
+    function closeEditUser() {
+      editingUserId = null;
+      document.getElementById('editUserCard').classList.add('hidden');
+    }
+
     window.removeUser = function(id) {
       if (state.users.length <= 1) return alert('Keep at least one serving one.');
+      if (editingUserId === id) closeEditUser();
       state.users = state.users.filter(u => u.id !== id);
       saveState();
       renderUsers();
       loadCurrentLog();
+      renderRollups();
     };
 
     function loadCurrentLog() {
@@ -686,6 +726,25 @@
       loadCurrentLog();
       renderRollups();
     });
+   document.getElementById('saveEditUserBtn').addEventListener('click', () => {
+      if (!editingUserId) return;
+      const name = document.getElementById('editName').value.trim();
+      if (!name) return alert('Enter a name.');
+      const user = state.users.find(u => u.id === editingUserId);
+      if (!user) return;
+
+      user.name = name;
+      user.email = document.getElementById('editEmail').value.trim();
+      user.role = document.getElementById('editRole').value;
+
+      saveState();
+      closeEditUser();
+      renderUsers();
+      loadCurrentLog();
+      renderRollups();
+    });
+
+    document.getElementById('cancelEditUserBtn').addEventListener('click', closeEditUser);
 
     document.getElementById('savePursuitBtn').addEventListener('click', () => {
       const wk = getWeekKey(document.getElementById('logDate').value).key;
@@ -774,7 +833,6 @@
         navigator.serviceWorker.register('./sw.js').catch(console.error);
       });
     }
-  </script>
-  </script>
+    </script>
 </body>
 </html>
